@@ -1,0 +1,647 @@
+/* =====================================================
+   responsive.css — Escalado, accesibilidad y layout móvil (320–767px)
+   ===================================================== */
+
+/* Escalado dinámico fluido para escritorio, tablet y celular */
+.viewport-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  perspective: 2600px;
+  transform-origin: center center;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.open-edge-tab,
+.close-btn,
+.gmaps-link {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- ACCESIBILIDAD GLOBAL --- */
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #0984e3;
+  outline-offset: 3px;
+}
+
+.map-shield { display: none; }
+.scroll-hint { display: none; }
+
+/* --- MOVIMIENTO REDUCIDO: se detiene todo lo que se mueve solo --- */
+@media (prefers-reduced-motion: reduce) {
+  .px-confetti { display: none; }
+  .dance-letter,
+  .title-banner .accent-h,
+  .snoopy-wrap,
+  .puff-cheek,
+  .wind-lines,
+  .candle-rays,
+  .smoke-group,
+  .woodstock-wrap,
+  .flame { animation: none; }
+
+  /* escena quieta pero completa: velas encendidas, sin humo ni viento */
+  .flame { opacity: 1; transform: none; }
+
+  .viewport-stage,
+  .diptico,
+  .folding-leaf,
+  .table-shadow { transition: none; }
+}
+
+/* =====================================================================
+   MÓVIL / TABLET VERTICAL / TELÉFONO EN HORIZONTAL
+   Debe coincidir con MOBILE_QUERY de js/main.js.
+
+   Apertura tipo CALENDARIO DE MESA: la portada está sujeta por argollas
+   en su borde superior y gira hacia arriba. Su reverso es la página del
+   nombre ("Mis 22 años"); debajo de la portada está la página de detalles.
+
+   Estados (clases en .diptico, manejadas por main.js):
+     (ninguna)   portada cerrada
+     is-opening  la portada se levanta (≈1.1 s)
+     is-open     páginas abiertas, una sobre otra, con scroll
+     is-closing  vuelve a la portada (≈1.45 s)
+   Variables que calcula main.js: --cover-h, --scene-scale
+   ===================================================================== */
+@media (max-width: 767.98px),
+       (max-width: 1024px) and (orientation: portrait),
+       (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+
+  :root {
+    --cal-ease-lift: cubic-bezier(0.55, 0.08, 0.3, 1);  /* se despega con peso y acelera */
+    --cal-ease-drop: cubic-bezier(0.4, 0, 0.2, 1);
+    --cal-ease-out:  cubic-bezier(0.22, 1, 0.36, 1);
+    --cal-ease-glide: cubic-bezier(0.45, 0, 0.2, 1);   /* arranca suave y frena suave */
+
+    /* Duración del giro de la hoja (abrir y cerrar). main.js la lee de aquí: cámbiala solo aquí.
+       Debe escribirse en milisegundos (ms). */
+    --cal-flip-ms: 1800ms;
+    --cal-half-ms: 900ms;   /* la mitad exacta: la hoja pasa de canto */
+  }
+
+  body {
+    display: flex;
+    /* arriba queda libre el espacio del disco de música */
+    padding: 70px 14px 14px;
+    overflow-x: hidden;
+    overflow-x: clip;
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .viewport-stage {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    perspective: none;
+    transform: none;
+    transition: none;
+  }
+
+  /* ---------- Pila de páginas (calendario) ---------- */
+  .diptico,
+  .diptico.is-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    height: auto;
+    transform: none;
+    transform-style: flat;
+    transition: none;
+    perspective: none;
+  }
+
+  /* El scroll lo controla la animación: el navegador no debe "corregirlo" solo */
+  body { overflow-anchor: none; }
+
+  .diptico.is-opening,
+  .diptico.is-closing { pointer-events: none; }
+
+  /* La hoja ya no es 3D: portada y reverso son bloques del mismo recuadro */
+  .folding-leaf,
+  .diptico.is-open .folding-leaf {
+    display: contents;
+    transform: none;
+    transition: none;
+  }
+
+  .table-shadow,
+  .diptico.is-open .table-shadow {
+    top: 8px;
+    left: 8px;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    transition: none;
+  }
+
+  /* Argollas del calendario: fijas arriba, la hoja se levanta por detrás de ellas */
+  .diptico::before {
+    content: '';
+    grid-area: 2 / 1;           /* en la unión: la hoja del nombre cuelga encima, los detalles debajo */
+    align-self: start;
+    justify-self: center;
+    position: relative;
+    z-index: 30;
+    top: -10px;
+    width: 260px;               /* 10 argollas exactas */
+    max-width: calc(100% - 28px);
+    height: 24px;
+    background:
+      linear-gradient(90deg,
+        transparent 0 6px, #1e1e1e 6px 9px, #ffd93d 9px 12px, #1e1e1e 12px 15px, transparent 15px 26px)
+      0 0 / 26px 100% repeat-x;
+    filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.35));
+    pointer-events: none;
+  }
+
+  /* ---------- Portada (la hoja que se levanta) ---------- */
+  .cover-front {
+    grid-area: 2 / 1;
+    position: relative;
+    inset: auto;
+    height: var(--cover-h, auto);
+    width: 100%;
+    gap: 10px;
+    padding: 22px 10px 14px;
+    justify-content: space-evenly;
+    z-index: 3;
+    transform: none;
+    transform-origin: 50% 0;            /* gira sobre su borde superior */
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* sombra que oscurece la hoja a medida que se levanta */
+  .cover-front::after {
+    display: block;
+    background: linear-gradient(to bottom, rgba(22, 24, 34, 0) 0%, rgba(22, 24, 34, 0.5) 100%);
+    opacity: 0;
+    transition: none;
+  }
+
+  .diptico.is-open .cover-front {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .title-banner {
+    margin-top: 2px;
+    font-size: clamp(24px, 8.6vw, 40px);
+    font-size: clamp(22px, min(8.6vw, 7.5dvh), 40px);
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  .dance-space { width: 0.26em; }
+
+  /* La escena pixel-art mide 512×375: se escala con JS (--scene-scale)
+     y se compensa el hueco que deja el transform con un margen negativo */
+  .scene {
+    flex: none;
+    transform: scale(var(--scene-scale, 1));
+    transform-origin: top center;
+    align-self: center;
+    margin: 0 0 calc(375px * (var(--scene-scale, 1) - 1));
+  }
+
+  /* Botón de abrir: de pestaña vertical lateral a botón ancho inferior */
+  .open-edge-tab {
+    position: static;
+    right: auto;
+    transform: none;
+    writing-mode: horizontal-tb;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    box-shadow: 4px 4px 0 #1e1e1e;
+    transition: none;
+    z-index: auto;
+  }
+
+  .open-edge-tab:active,
+  .close-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #1e1e1e;
+  }
+
+  .close-btn:active { box-shadow: 1px 1px 0 #ff4757; }
+
+  /* ---------- Páginas interiores ---------- */
+  .cover-back,
+  .right-base {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: var(--cover-h, auto);   /* MISMO tamaño que la portada (lo calcula main.js) */
+    padding: 8px;
+    transform: none;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    transform-origin: center top;
+  }
+
+  /* Página del nombre (reverso de la portada). Vive en la fila 1, ENCIMA de la portada:
+     es la hoja que, al voltearse, queda colgando arriba con su reverso hacia ti.
+     Cerrada no existe en el layout; al abrir cae girando sobre su borde de abajo (las argollas). */
+  .cover-back {
+    grid-area: 1 / 1;
+    display: none;
+    z-index: 4;
+    transform-origin: 50% 100%;
+    border-right: 6px solid #1e1e1e;
+    border-bottom: 3px dashed #cfd6de;   /* línea de perforación junto a las argollas */
+    box-shadow: inset 0 -18px 24px -18px rgba(0, 0, 0, 0.25);
+  }
+
+  .cover-back .page-frame { justify-content: space-evenly; }
+
+  /* sombra que oscurece la hoja mientras cae (se aclara al asentarse) */
+  .cover-back::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    background: linear-gradient(to bottom, rgba(10, 12, 24, 0.5) 0%, rgba(10, 12, 24, 0.18) 38%, rgba(10, 12, 24, 0) 70%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .diptico.is-opening .cover-back,
+  .diptico.is-open .cover-back,
+  .diptico.is-closing .cover-back { display: flex; }
+
+  /* mientras anima, solo se ve cuando la animación lo indica */
+  .diptico.is-opening .cover-back,
+  .diptico.is-closing .cover-back { visibility: hidden; }
+
+  /* Página de detalles: aparece debajo cuando la portada ya se fue */
+  .right-base {
+    grid-area: 2 / 1;
+    display: none;
+    z-index: 2;
+    border-left: 6px solid #1e1e1e;
+    border-top: 3px solid #1e1e1e;
+    box-shadow: inset 0 18px 24px -18px rgba(0, 0, 0, 0.25);
+  }
+
+  .diptico.is-opening .right-base,
+  .diptico.is-open .right-base,
+  .diptico.is-closing .right-base { display: flex; }
+
+  .page-frame {
+    flex: none;
+    padding: 10px;
+    gap: 7px;
+  }
+
+  /* AJUSTE AL TAMAÑO DE LA PORTADA: main.js calcula --fit (0.7 a 1) para que todo el contenido
+     de cada página quepa exactamente en el tamaño de la portada. El marco se dibuja más grande
+     (1/fit) y se encoge con scale(fit): así el texto se reduce solo lo necesario. */
+  .cover-back .page-frame,
+  .right-base .page-frame {
+    width: calc(100% / var(--fit, 1));
+    height: calc(100% / var(--fit, 1));
+    transform: scale(var(--fit, 1));
+    transform-origin: 0 0;
+  }
+
+  .left-header { margin-top: 2px; }
+
+  .age-badge { max-width: 100%; }
+
+  .honoree-name {
+    font-size: clamp(17px, 5.6vw, 22px);
+    overflow-wrap: anywhere;
+  }
+
+  .invitation-message {
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .details-badge {
+    max-width: 100%;
+    font-size: 12px;
+  }
+
+  .info-cards { margin: 0; }
+  .chips li { font-size: 11.5px; padding: 3px 8px; }
+  .child-note { font-size: 12.5px; padding: 8px 10px; }
+  .info-label { font-size: 10.5px; }
+  .info-value { font-size: 13px; overflow-wrap: anywhere; }
+  .info-sub { font-size: 11px; }
+  .countdown { margin: 0; }
+
+  /* ---------- Mapa ---------- */
+  .interactive-map-box {
+    --map-h: clamp(96px, 30vw, 150px);
+    position: relative;
+  }
+
+  #explomakMapFrame { height: var(--map-h); }
+  .map-fallback { height: var(--map-h); font-size: 13px; }
+
+  /* Capa que evita que el dedo "quede atrapado" en el mapa al hacer scroll */
+  .map-shield {
+    display: flex;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--map-h);
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 0 10px;
+    background: transparent;
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .map-shield::after {
+    content: '☝ TOCA PARA MOVER EL MAPA';
+    background: #ffd93d;
+    color: #1e1e1e;
+    border: 3px solid #1e1e1e;
+    box-shadow: 3px 3px 0 #1e1e1e;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    max-width: calc(100% - 16px);
+  }
+
+  .interactive-map-box.is-active .map-shield { display: none; }
+
+  .map-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    font-size: 11px;
+    padding: 4px 8px;
+    row-gap: 0;
+  }
+
+  .map-bar-title { flex: 1 1 8rem; min-width: 0; }
+
+  .gmaps-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  /* ---------- Pie de página y botón de cerrar ---------- */
+  .page-footer-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: 12px;
+    margin-top: 0;
+  }
+
+  .close-btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  /* =====================================================================
+     ANIMACIÓN DE CALENDARIO DE MESA  (la duración está en --cal-flip-ms, arriba)
+
+     Estructura final (de arriba abajo):  [página del nombre] ═argollas═ [página de detalles]
+     La portada y la página del nombre son LAS DOS CARAS DE UNA SOLA HOJA, sujeta a las argollas.
+
+     ABRIR  (1.8 s)
+       La hoja se levanta hacia ti (el borde de abajo sube), pasa de canto por encima de las
+       argollas y cae por detrás. Su reverso ("Mis 22 años") se ve girar durante todo el
+       recorrido. A la vez la vista sube (main.js) para que la hoja aterrice alineada arriba.
+     CERRAR (1.8 s): el camino exacto a la inversa.
+
+     Cómo se logra: portada y reverso giran sobre el MISMO eje (las argollas) con el mismo
+     reloj. La portada gira de 0° a 180°; el reverso, de -180° a 0° (están desfasados 180°
+     porque son caras opuestas). En 90° (a mitad: 50 %) se intercambian.
+     ===================================================================== */
+
+  /* --- ABRIR: una sola hoja que da la vuelta sobre las argollas --- */
+  .diptico.is-opening .cover-front {
+    will-change: transform;
+    animation: cal-flip-front-open var(--cal-flip-ms) linear both;
+  }
+  /* la hoja se oscurece al levantarse y se aclara al asentarse */
+  .diptico.is-opening .cover-front::after { animation: cal-shade-in var(--cal-half-ms) ease-in both; }
+
+  .diptico.is-opening .cover-back {
+    will-change: transform;
+    animation: cal-flip-back-open var(--cal-flip-ms) linear both;
+  }
+  .diptico.is-opening .cover-back::before { animation: cal-shade-out var(--cal-half-ms) ease-out var(--cal-half-ms) both; }
+
+  /* los detalles ya están debajo de la portada: se revelan al levantarse */
+  .diptico.is-opening .right-base { animation: cal-details-in 0.45s ease 0.1s both; }
+
+  /* --- CERRAR: el recorrido inverso --- */
+  .diptico.is-closing .cover-back {
+    will-change: transform;
+    animation: cal-flip-back-close var(--cal-flip-ms) linear both;
+  }
+  .diptico.is-closing .cover-back::before { animation: cal-shade-in var(--cal-half-ms) ease-in both; }
+
+  .diptico.is-closing .cover-front {
+    will-change: transform;
+    animation: cal-flip-front-close var(--cal-flip-ms) linear both;
+  }
+  .diptico.is-closing .cover-front::after { animation: cal-shade-out var(--cal-half-ms) ease-out var(--cal-half-ms) both; }
+
+  /* los detalles que quedan fuera de la portada se desvanecen justo antes de que ella los cubra */
+  .diptico.is-closing .right-base { animation: cal-details-out 0.35s ease 1.05s both; }
+
+  /* Durante la animación no se puede hacer scroll con el dedo (evita saltos) */
+  body.cal-busy { overflow: hidden; }
+
+  /* Lo que ya está a la vista debajo de la portada no se anima: ya estaba impreso ahí */
+  html.rv-instant .right-base .rv,
+  html.rv-instant .right-base .rv * { transition: none !important; }
+
+  /* --- Detalles: cada bloque entra al aparecer en pantalla (lo activa main.js con IntersectionObserver) --- */
+  html.rv-on .right-base .rv {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+    transition: opacity 0.6s var(--cal-ease-out), transform 0.75s var(--cal-ease-out);
+    transition-delay: var(--rv-d, 0ms);
+    will-change: opacity, transform;
+  }
+  html.rv-on .right-base .rv.in { opacity: 1; transform: none; will-change: auto; }
+
+  /* etiquetas del programa y cajitas del contador: entran una tras otra */
+  html.rv-on .right-base .fun-box .chips li,
+  html.rv-on .right-base .countdown .cd-unit {
+    opacity: 0;
+    transform: translateY(10px) scale(0.85);
+    transition: opacity 0.4s ease-out, transform 0.5s var(--cal-ease-out);
+  }
+  html.rv-on .right-base .fun-box.in .chips li,
+  html.rv-on .right-base .countdown.in .cd-unit { opacity: 1; transform: none; }
+  html.rv-on .right-base .fun-box.in .chips li:nth-child(1) { transition-delay: 0.28s; }
+  html.rv-on .right-base .fun-box.in .chips li:nth-child(2) { transition-delay: 0.36s; }
+  html.rv-on .right-base .fun-box.in .chips li:nth-child(3) { transition-delay: 0.44s; }
+  html.rv-on .right-base .fun-box.in .chips li:nth-child(4) { transition-delay: 0.52s; }
+  html.rv-on .right-base .countdown.in .cd-unit:nth-child(1) { transition-delay: 0.25s; }
+  html.rv-on .right-base .countdown.in .cd-unit:nth-child(2) { transition-delay: 0.33s; }
+  html.rv-on .right-base .countdown.in .cd-unit:nth-child(3) { transition-delay: 0.41s; }
+  html.rv-on .right-base .countdown.in .cd-unit:nth-child(4) { transition-delay: 0.49s; }
+
+  /* --- Guía "ver detalles" --- */
+  .scroll-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 50;
+    min-height: 44px;
+    padding: 8px 16px;
+    background: #ffd93d;
+    color: #1e1e1e;
+    border: 3px solid #1e1e1e;
+    box-shadow: 4px 4px 0 #ff4757;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 18px);
+    transition: opacity 0.4s ease, transform 0.5s var(--cal-ease-out), visibility 0s linear 0.5s;
+  }
+  .scroll-hint.is-on {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition: opacity 0.4s ease, transform 0.5s var(--cal-ease-out), visibility 0s;
+  }
+  .scroll-hint.is-on:active {
+    box-shadow: 1px 1px 0 #ff4757;
+    transform: translate(calc(-50% + 2px), 2px);
+  }
+  .scroll-hint-arrow { display: inline-block; animation: hint-bob 1s steps(2) infinite; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .diptico.is-opening .cover-front,
+    .diptico.is-opening .cover-front::after,
+    .diptico.is-opening .cover-back,
+    .diptico.is-opening .cover-back::before,
+    .diptico.is-opening .right-base,
+    .diptico.is-closing .cover-back,
+    .diptico.is-closing .cover-back::before,
+    .diptico.is-closing .cover-front,
+    .diptico.is-closing .cover-front::after,
+    .diptico.is-closing .right-base,
+    .scroll-hint-arrow { animation: none; }
+    .scroll-hint { transition: none; }
+  }
+}
+
+/* Teléfono en horizontal: el disco va a un costado, no arriba */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  body { padding: 14px 76px 14px 14px; }
+}
+
+/* Tablet vertical: página un poco más ancha */
+@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
+  main { max-width: 560px; }
+}
+
+/* =====================================================================
+   GIRO DE LA HOJA (una hoja, dos caras)
+   θ = ángulo de la hoja sobre las argollas. La portada usa θ; el reverso usa θ - 180°.
+   θ: 0° (cerrada) → 90° (de canto, a mitad) → 180° (caída por detrás, arriba).
+   rotateX positivo = el borde de abajo viene hacia ti y sube: la hoja se levanta hacia ti.
+   En 50 % la portada se oculta y el reverso aparece, justo cuando ambos están de canto.
+   Los porcentajes y las curvas de cada tramo son idénticos en portada y reverso: así
+   siempre forman una sola hoja rígida.
+   ===================================================================== */
+
+@keyframes cal-flip-front-open {
+  /* tirón suave hacia atrás, aceleración hasta quedar de canto */
+  0%     { transform: perspective(2200px) rotateX(0deg);   visibility: visible; animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+  10%    { transform: perspective(2200px) rotateX(-5deg);  animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.6); }
+  50%    { transform: perspective(2200px) rotateX(90deg);  visibility: visible; }
+  50.01% { transform: perspective(2200px) rotateX(90deg);  visibility: hidden; }
+  100%   { transform: perspective(2200px) rotateX(180deg); visibility: hidden; }
+}
+
+@keyframes cal-flip-back-open {
+  /* el reverso nace pegado a la espalda de la portada y se va mostrando mientras gira */
+  0%     { transform: perspective(2200px) rotateX(-180deg); visibility: hidden; animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+  10%    { transform: perspective(2200px) rotateX(-185deg); visibility: hidden; animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.6); }
+  50%    { transform: perspective(2200px) rotateX(-90deg);  visibility: hidden; }
+  50.01% { transform: perspective(2200px) rotateX(-90deg);  visibility: visible; animation-timing-function: cubic-bezier(0.15, 0.4, 0.45, 1); }
+  78%    { transform: perspective(2200px) rotateX(4deg);    visibility: visible; animation-timing-function: ease-in-out; }
+  90%    { transform: perspective(2200px) rotateX(-2deg);   visibility: visible; animation-timing-function: ease-out; }
+  100%   { transform: perspective(2200px) rotateX(0deg);    visibility: visible; }
+}
+
+@keyframes cal-flip-front-close {
+  /* la hoja vuelve: llega de atrás, pasa de canto y cae sobre los detalles con un pequeño rebote */
+  0%     { transform: perspective(2200px) rotateX(180deg); visibility: hidden; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+  49.99% { transform: perspective(2200px) rotateX(90deg);  visibility: hidden; }
+  50%    { transform: perspective(2200px) rotateX(90deg);  visibility: visible; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  72%    { transform: perspective(2200px) rotateX(0deg);   visibility: visible; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  84%    { transform: perspective(2200px) rotateX(3deg);   visibility: visible; animation-timing-function: ease-in; }
+  100%   { transform: perspective(2200px) rotateX(0deg);   visibility: visible; }
+}
+
+@keyframes cal-flip-back-close {
+  0%     { transform: perspective(2200px) rotateX(0deg);    visibility: visible; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+  49.99% { transform: perspective(2200px) rotateX(-90deg);  visibility: visible; }
+  50%    { transform: perspective(2200px) rotateX(-90deg);  visibility: hidden; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  72%    { transform: perspective(2200px) rotateX(-180deg); visibility: hidden; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  84%    { transform: perspective(2200px) rotateX(-177deg); visibility: hidden; animation-timing-function: ease-in; }
+  100%   { transform: perspective(2200px) rotateX(-180deg); visibility: hidden; }
+}
+
+@keyframes cal-shade-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cal-shade-out { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes cal-details-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cal-details-out { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes hint-bob {
+  0%, 100% { transform: translateY(-2px); }
+  50%      { transform: translateY(3px); }
+}
+
+/* Confeti de apertura (lo crea main.js) */
+.burst-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+.burst-piece { position: absolute; width: 7px; height: 7px; will-change: transform, opacity; }
+
+/* Fecha y hora: en pantallas angostas van una debajo de la otra */
+@media (max-width: 330px) {
+  .info-row { grid-template-columns: minmax(0, 1fr); }
+}
